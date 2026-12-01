@@ -1,0 +1,52 @@
+name: Build MEGA PRO Match APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'MEGA-PRO-Match-Source*.zip'
+      - '.github/workflows/build-apk.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extract project
+        shell: bash
+        run: |
+          ZIP_FILE=$(find . -maxdepth 1 -name 'MEGA-PRO-Match-Source*.zip' -print -quit)
+          test -n "$ZIP_FILE"
+          mkdir -p "$RUNNER_TEMP/mega-source"
+          unzip -q "$ZIP_FILE" -d "$RUNNER_TEMP/mega-source"
+          SETTINGS=$(find "$RUNNER_TEMP/mega-source" -name settings.gradle -type f -print -quit)
+          test -n "$SETTINGS"
+          PROJECT_DIR=$(dirname "$SETTINGS")
+          cp -R "$PROJECT_DIR/." "$GITHUB_WORKSPACE/"
+
+      - name: Build APK
+        run: gradle --no-daemon assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MEGA-PRO-Match-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
